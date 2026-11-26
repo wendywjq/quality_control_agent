@@ -33,7 +33,9 @@ python server.py
 
 ## 程序接口
 
-使用 JSON 请求。读接口包括 `GET /api/state` 和 `GET /api/call/{id}`。写接口包括 `POST /api/import`、`/api/tasks`、`/api/experiments`、`/api/human` 和 `/api/search`。
+个人菜单中的 Agent 接入可签发和停用本地令牌。程序可携带 Bearer 令牌调用 `POST /agent/v1/import` 和 `GET /agent/v1/task/{id}`。服务仅保存令牌摘要。
+
+工作台使用 JSON 请求。读接口包括 `GET /api/state` 和 `GET /api/call/{id}`。写接口包括 `POST /api/import`、`/api/tasks`、`/api/experiments`、`/api/human` 和 `/api/search`。
 
 ```sh
 curl http://127.0.0.1:8765/api/import -H 'Content-Type: application/json' \
@@ -42,3 +44,14 @@ curl http://127.0.0.1:8765/api/import -H 'Content-Type: application/json' \
 
 导入和建任务的单批上限为 500 条。附件最大 14 MiB。CSV 使用 UTF-8。文件中可包含 CV_ID、ReferId、正文、图片、视频、人工结论、人工备注。媒体列的多个链接按换行分隔。
 
+## 可选本地模型
+
+设备已有 Ollama 及合适的中文模型时，可指定已安装的模型名称启动服务。
+
+```sh
+QC_OLLAMA_MODEL=你的本地模型名 python server.py
+```
+
+文本审核先执行本地召回，再向本机 11434 端口发送正文与适用条款进行模型判定。调用详情保存模型实际返回的 JSON、Token 用量和耗时。模型离线、超时或返回无效依据会生成失败事件，可在任务报告中重试。附件进入人工复核。规则实验和每日基线使用可重复的本地规则引擎。模型协议见 [Ollama Chat API](https://docs.ollama.com/api/chat)。
+
+每日 05:00 后，服务会对固定的示例标注集执行当天基线并保留近 30 次结果。首次启动展示的历史基线通过同一组示例计算。运行验证使用 `python -m unittest discover -s tests -v`。
