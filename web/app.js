@@ -25,7 +25,8 @@ import {
 } from "./ui.js";
 import { home } from "./home.js";
 import { calls } from "./calls.js";
-import { labels } from "./standards.js";
+import { labels, searchLabels } from "./standards.js";
+import { mistakes } from "./mistakes.js";
 import { contents } from "./content.js";
 import { tasks, experiments, showTask } from "./tasks.js";
 import { dashboard, mq, runtime } from "./monitor.js";
@@ -36,7 +37,7 @@ const screens = {
   contents,
   tasks,
   experiments,
-  wrong: () => contents(true),
+  wrong: mistakes,
   dashboard,
   mq,
   runtime,
@@ -62,7 +63,7 @@ function render() {
     g = Object.keys(groups).find((g) => groups[g].includes(k)) || "home";
   state.views["nav-" + g] = k;
   $("header").innerHTML =
-    `<div class="brand"><span class="mark">${icon("flask")}</span>智能质检</div><nav class="row tight" aria-label="主导航">${Object.keys(
+    `<a class="brand" href="#/home" aria-label="智能质检，回到首页"><img class="mark" src="/assets/app-logo.png" alt="">智能质检</a><nav class="row tight" aria-label="主导航">${Object.keys(
       names,
     )
       .map(
@@ -78,7 +79,7 @@ function render() {
       : `<nav class="tabs" aria-label="页面导航">${groups[g].map((n) => `<a class="${n === k ? "active" : ""}" href="#${paths[n]}">${titles[n]}</a>`).join("")}</nav>`) +
     screens[k]();
   $("float").innerHTML = btn(
-    icon("activity") +
+    '<img src="/assets/floating-monitor.png" alt="">' +
       `<b>${db().tasks.filter((t) => ["运行中", "排队中"].includes(t.status)).length}</b>`,
     "live",
     "",
@@ -88,6 +89,10 @@ function render() {
   document.title = (k === "calls" ? "模型调用" : titles[k]) + " · 智能质检";
   state.lastPage = k;
 }
+actions.refreshPage = async () => {
+  await refresh();
+  render();
+};
 actions.goto = go;
 actions.close = close;
 actions.render = render;
@@ -264,6 +269,7 @@ function changeFilter(el) {
     k = page();
   state.filters[k] ??= {};
   state.filters[k][name] = el.value;
+  if (k === "labels" && name === "q") searchLabels(el.value);
   state.pages[k] = 1;
   const focused = document.activeElement === el;
   const pos = el.type === "search" ? el.selectionStart : null;
@@ -351,7 +357,11 @@ async function tick() {
 }
 async function init() {
   try {
-    await refresh();
+    const [, catalog] = await Promise.all([
+      refresh(),
+      api("standards/catalog"),
+    ]);
+    state.catalog = catalog;
     render();
     setInterval(tick, 2000);
   } catch (e) {

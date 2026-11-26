@@ -31,6 +31,7 @@ import {
   go,
   field,
 } from "./ui.js";
+import { rangeButton } from "./date-range.js";
 const all = () => Object.values(db().contents);
 const kind = (c) =>
   c.media?.some((m) => m.kind === "视频")
@@ -40,8 +41,8 @@ const kind = (c) =>
         ? "图文"
         : "图片"
       : "文字";
-function filtered(wrong = false) {
-  const f = filters(wrong ? "wrong" : "contents");
+function filtered() {
+  const f = filters("contents");
   return all()
     .map((c) => ({
       ...c,
@@ -51,8 +52,9 @@ function filtered(wrong = false) {
     }))
     .filter(
       (c) =>
-        (!wrong || (c.human && c.result && c.human !== c.verdict)) &&
         contains([c.id, c.text, c.ref, c.note].join(" "), f.q) &&
+        contains(c.ref, f.ref) &&
+        (!f.reportReason || c.reportReason === f.reportReason) &&
         contains(c.owner, f.owner) &&
         contains(c.batch, f.batch) &&
         (!f.start || c.date.slice(0, 10) >= f.start) &&
@@ -64,19 +66,17 @@ function filtered(wrong = false) {
         (!f.source || c.source === f.source),
     );
 }
-export function contents(wrong = false) {
-  const k = wrong ? "wrong" : "contents",
+export function contents() {
+  const k = "contents",
     f = filters(k),
-    rows = filtered(wrong),
+    rows = filtered(),
     p = slices(ordered(rows, k, "updated"), k, 25),
     v = state.views.contents || "列表";
   const checkbox = (c) =>
     `<input type="checkbox" data-pick="${esc(c.id)}" aria-label="选择 ${esc(c.id)}" ${state.selected.has(c.id) ? "checked" : ""}>`;
   const data = table(
     [
-      wrong
-        ? "复核"
-        : `<input type="checkbox" data-pick-all aria-label="选择当前页" ${p.items.length && p.items.every((c) => state.selected.has(c.id)) ? "checked" : ""}>`,
+      `<input type="checkbox" data-pick-all aria-label="选择当前页" ${p.items.length && p.items.every((c) => state.selected.has(c.id)) ? "checked" : ""}>`,
       sortHead("CVID / Ref ID", "id"),
       "类型",
       "内容",
@@ -89,7 +89,7 @@ export function contents(wrong = false) {
       "操作",
     ],
     p.items.map((c) => [
-      wrong ? tag("不一致", "gold") : checkbox(c),
+      checkbox(c),
       `<b class="mono">${esc(c.id)}</b>${muted(c.ref || "通用")}`,
       tag(c.type),
       esc(c.text.slice(0, 90) || "媒体附件"),
@@ -102,25 +102,29 @@ export function contents(wrong = false) {
       selectBtn("查看内容 " + c.id, "content", c.id),
     ]),
   );
-  return `<div class="panel"><div class="between"><h2>${wrong ? "错判记录" : "内容列表"}</h2><div class="row">${wrong ? btn("导出", "exportWrong", "", "", rows.length ? "" : "disabled") : btn("导入内容", "import") + btn("新建任务", "newTask", "", "primary")}</div></div>${wrong ? `<p class="sub muted">按当前人工标注与最近一次模型结论比对，展示可核查的不一致记录。</p>` : ""}<div class="filters spaced">${search("q", "CVID / Ref ID / 正文", f.q, "grow")}${search("owner", "导入人 MIS", f.owner, "short")}${search("batch", "导入批次", f.batch, "short")}${select("type", ["文字", "图片", "图文", "视频"], f.type, "全部类型")}${select("status", ["已完成", "待审核"], f.status, "全部状态")}${select("human", ["通过", "违规", "待复核"], f.human, "人工结论")}${select("verdict", ["通过", "违规", "待复核", "未审核"], f.verdict, "模型结论")}${select("source", [...new Set(all().map((c) => c.source))], f.source, "全部来源")}
- <label>导入日期 <input type="date" data-filter="start" value="${esc(f.start)}"></label> 至 <input type="date" aria-label="结束日期" data-filter="end" value="${esc(f.end)}">${btn("重置", "reset", "", "flat")}</div><div class="between chips">${muted("匹配 " + rows.length + " 条" + (wrong ? "" : " · 已选择 " + state.selected.size + " 条"))}${wrong ? "" : segment("contentView", ["列表", "图片"], v)}</div>
- ${v === "图片" && !wrong ? `<div class="gallery">${p.items.map((c) => `<div class="tile"><div class="between">${checkbox(c)}${badge(c.verdict)}</div>${mediaView(c.media)}<p class="sub">${esc(c.text || "媒体附件")}</p>${btn(esc(c.id), "content", c.id, "link")}</div>`).join("") || empty()}</div>` : data}${p.pager}</div>`;
+  return `<div class="panel"><div class="between"><h2>内容列表</h2><div class="row">${btn("导入内容", "import") + btn("新建任务", "newTask", "", "primary") + btn("导出", "exportContents")}</div></div><div class="filters spaced">${search("q", "CVID / Ref ID / 正文", f.q, "grow")}${search("owner", "搜索上传者 MIS ID", f.owner, "short")}${search("ref", "筛选Ref ID", f.ref, "short")}${select(
+    "reportReason",
+    [
+      ...new Set(
+        all()
+          .map((c) => c.reportReason)
+          .filter(Boolean),
+      ),
+    ],
+    f.reportReason,
+    "举报理由",
+  )}${search("batch", "导入批次", f.batch, "short")}${select("type", ["文字", "图片", "图文", "视频"], f.type, "全部类型")}${select("status", ["已完成", "待审核"], f.status, "全部状态")}${select("human", ["通过", "违规", "待复核"], f.human, "人工结论")}${select("verdict", ["通过", "违规", "待复核", "未审核"], f.verdict, "模型结论")}${select("source", [...new Set(all().map((c) => c.source))], f.source, "全部来源")}
+ ${rangeButton(k, f)}${btn("重置", "reset", "", "flat")}</div><div class="between chips">${muted("匹配 " + rows.length + " 条" + (" · 已选择 " + state.selected.size + " 条"))}${segment("contentView", ["列表", "图片"], v)}</div>
+ ${v === "图片" ? `<div class="gallery">${p.items.map((c) => `<div class="tile"><div class="between">${checkbox(c)}${badge(c.verdict)}</div>${mediaView(c.media)}<p class="sub">${esc(c.text || "媒体附件")}</p>${btn(esc(c.id), "content", c.id, "link")}</div>`).join("") || empty()}</div>` : data}${p.pager}</div>`;
 }
 actions.contentView = (v) => {
   state.views.contents = v;
   actions.render();
 };
-actions.exportWrong = () =>
-  csvFile("错判记录", [
-    ["CVID", "Ref ID", "内容", "人工结论", "模型结论", "备注"],
-    ...filtered(true).map((c) => [
-      c.id,
-      c.ref,
-      c.text,
-      c.human,
-      c.verdict,
-      c.note,
-    ]),
+actions.exportContents = () =>
+  csvFile("内容库", [
+    ["CV_ID", "ReferId", "正文", "人工结论", "模型结论", "备注"],
+    ...filtered().map((c) => [c.id, c.ref, c.text, c.human, c.verdict, c.note]),
   ]);
 actions.pickAll = (checked) => {
   const p = slices(ordered(filtered(), "contents", "updated"), "contents", 25);

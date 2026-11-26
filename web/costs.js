@@ -17,6 +17,7 @@ import {
   refresh,
   modal,
 } from "./ui.js";
+import { rangeButton } from "./date-range.js";
 
 const colors = ["#438474", "#d89d54", "#678bad", "#b6757e"];
 const hour = 3600000;
@@ -198,20 +199,16 @@ export function costs() {
       presets,
     )
       .map((v) => btn(v, "costPreset", v))
-      .join(
-        "",
-      )}<label>日期 <input type="date" data-filter="start" value="${esc(f.start)}"></label>至<input type="date" aria-label="结束日期" data-filter="end" value="${esc(f.end)}"></div>${metrics(
+      .join("")}${rangeButton("dashboard", f)}</div>${metrics([
+      ["总成本", "¥" + num(total.cost), "当前来源"],
       [
-        ["总成本", "¥" + num(total.cost), "当前来源"],
-        [
-          "送审量 / 处理量",
-          total.count + " / " + (total.count - total.failed),
-          "按任务内内容去重",
-        ],
-        ["千条成本", "¥" + num(total.per), "成功处理量"],
-        ["人机成本比", num(total.ratio) + "%", "本地示例人工费率"],
+        "送审量 / 处理量",
+        total.count + " / " + (total.count - total.failed),
+        "按任务内内容去重",
       ],
-    )}</section><div class="two">${chart("每日处理量和失败量", days, [by("处理量", "count"), by("失败量", "failed")])}${chart("人机成本比", days, [by("成本比（%）", "ratio")])}<div>${segment("costUnit", ["千条成本", "总费用"], unit)}${chart("各内容类型成本", days, byType)}</div>${chart("每日总成本与千条成本", days, [by("总费用", "cost"), by("千条成本", "per")])}${chart(
+      ["千条成本", "¥" + num(total.per), "成功处理量"],
+      ["人机成本比", num(total.ratio) + "%", "本地示例人工费率"],
+    ])}</section><div class="two">${chart("每日处理量和失败量", days, [by("处理量", "count"), by("失败量", "failed")])}${chart("人机成本比", days, [by("成本比（%）", "ratio")])}<div>${segment("costUnit", ["千条成本", "总费用"], unit)}${chart("各内容类型成本", days, byType)}</div>${chart("每日总成本与千条成本", days, [by("总费用", "cost"), by("千条成本", "per")])}${chart(
       "阶段缓存率",
       days,
       ["风险初筛", "详细审核"].map((stage) => ({

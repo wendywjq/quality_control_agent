@@ -882,3 +882,231 @@ dialog h2 {
   accent-color: #528c78;
   display: block;
 }
+
+.range-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(322px, calc(100vw - 16px));
+  padding: 14px;
+  background: white;
+  border: 1px solid #dbe3df;
+  border-radius: 12px;
+  color: #26342e;
+  box-shadow: 0 10px 34px #142f2029;
+}
+.range-key {
+  display: flex;
+  justify-content: space-between;
+  color: #577969;
+  font-size: 11px;
+  margin-bottom: 12px;
+}
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin: 12px 0;
+}
+.range-grid small,
+.range-grid button {
+  text-align: center;
+  padding: 6px 0;
+  border: 0;
+}
+.range-grid .selected {
+  background: #39775e;
+  color: white;
+}
+.range-grid .within {
+  background: #e4f1e9;
+}
+.range-grid button:disabled {
+  opacity: 0.35;
+}
+.standard-detail {
+  align-items: start;
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+}
+.standard-detail .stack,
+.trace-detail .stack {
+  min-width: 0;
+  align-content: start;
+}
+.standard-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.standard-fold {
+  border-top: 1px solid #e3e9e5;
+  padding: 9px 0;
+  margin-top: 6px;
+}
+.standard-fold summary {
+  font-weight: 600;
+  color: #3c5248;
+  cursor: pointer;
+}
+.standard-fold[open] > summary {
+  margin-bottom: 8px;
+}
+.child-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 70ch;
+}
+.standards-page tbody tr {
+  cursor: pointer;
+}
+.standards-page tbody tr:hover {
+  background: #f4f8f5;
+}
+@media (max-width: 800px) {
+  .standard-detail {
+    grid-template-columns: 1fr;
+  }
+}
+.brand {
+  color: inherit;
+  text-decoration: none;
+}
+header .tools .profile {
+  padding-block: 4px;
+}
+.floating {
+  width: 56px;
+  height: 56px;
+}
+.floating img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+.standards-page .filters input.grow {
+  flex: 1 1 200px;
+  max-width: 384px;
+}
+.standards-page .filters select {
+  flex: 0 1 152px;
+  min-width: 94px;
+}
+.standards-page select[data-filter="group"] {
+  flex-basis: 208px;
+}
+.standards-page .tile {
+  padding: 16px;
+}
+.standards-page .domain-grid {
+  margin-bottom: 0;
+}
+.standards-page .scrolltable {
+  border-radius: 0;
+  border-inline: 0;
+}
+.standards-page .scrolltable td {
+  padding: 8px;
+}
+.standards-page td .link,
+.standards-page td .iconbtn {
+  padding: 0;
+  background: none;
+  color: inherit;
+  border: 0;
+}
+.standards-page th:last-child,
+.standards-page td:last-child {
+  text-align: right;
+}
+.level-0 {
+  background: #064842;
+  color: white;
+}
+.level-1 {
+  background: #e5efed;
+  color: #173f3a;
+}
+.standard-modal {
+  background: #fafaf7;
+  width: min(1152px, 96vw) !important;
+  max-height: 88vh;
+}
+.standard-modal .modalhead {
+  border: 0;
+  padding: 19px 24px 6px;
+}
+.standard-modal .modalbody {
+  padding: 0 24px 20px;
+}
+.standard-path {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.standard-detail {
+  grid-template-columns: minmax(0, 2.35fr) minmax(260px, 1fr);
+}
+.standard-detail > .stack > .flat {
+  justify-self: start;
+}
+.standard-detail > aside {
+  gap: 8px;
+}
+.standard-detail .clause,
+.version-card {
+  border: 1px solid #d5dcd6;
+  border-radius: 8px;
+  padding: 10px;
+  background: #fafaf7;
+}
+.standard-detail .clause {
+  margin-top: 12px;
+  padding: 15px;
+}
+.standard-detail .clause h3 {
+  margin: 0;
+}
+.standard-detail .version-card button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.version-card.chosen {
+  border-color: #235e53;
+}
+.version-card.chosen .between button {
+  background: #15544b;
+  color: white;
+}
+.version-card .standard-fold {
+  border: 0;
+  padding: 0;
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.summary-part + .summary-part {
+  margin-top: 10px;
+}
+.standard-image {
+  padding: 16px;
+}
+.standard-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 76vh;
+  margin: auto;
+}
+@media (max-width: 800px) {
+  .standard-detail {
+    grid-template-columns: 1fr;
+  }
+  .standards-page .filters select {
+    flex: 1 1 110px;
+  }
+  .standard-modal .modalbody {
+    padding: 0 12px 12px;
+  }
+}

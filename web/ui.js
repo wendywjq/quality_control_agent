@@ -23,11 +23,11 @@ export const paths = {
   tasks: "/tasks/tasks",
   experiments: "/tasks/experiments",
   contents: "/library/contents",
-  wrong: "/library/mistakes",
+  wrong: "/library/error-book",
   labels: "/library/labels",
   dashboard: "/review-monitor/dashboard",
   mq: "/review-monitor/mq",
-  runtime: "/review-monitor/runtime",
+  runtime: "/review-monitor/workbench",
 };
 export const groups = {
   home: ["home"],
@@ -39,7 +39,7 @@ export const groups = {
 export const titles = {
   home: "首页",
   calls: "调用记录",
-  tasks: "审核任务",
+  tasks: "全部任务",
   experiments: "规则测试",
   contents: "全部内容",
   wrong: "错判记录",
@@ -48,10 +48,16 @@ export const titles = {
   mq: "消息记录",
   runtime: "运行监控",
 };
+const aliases = {
+  "/library/mistakes": "wrong",
+  "/review-monitor/runtime": "runtime",
+};
 export const page = () =>
+  aliases[location.hash.slice(1).split("?")[0]] ||
   Object.keys(paths).find(
     (k) => paths[k] === location.hash.slice(1).split("?")[0],
-  ) || "home";
+  ) ||
+  "home";
 export const go = (k) => {
   location.hash = paths[k];
 };

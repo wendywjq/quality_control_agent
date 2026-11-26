@@ -66,6 +66,7 @@ def review(item, rules):
         output=int(raw.get("eval_count", 0)),
         cache=int(raw.get("prompt_eval_cached_count", 0)),
         duration=round(time.monotonic() - start, 3),
+        timeoutSeconds=60,
         instruction=instruction,
         engine="ollama",
         raw=raw["message"]["content"],

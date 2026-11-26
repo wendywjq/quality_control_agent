@@ -16,7 +16,9 @@ import zipfile
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
+
+import standards
 
 from engine import (
     DOMAINS,
@@ -264,6 +266,7 @@ def import_rows(db, p):
             batch=batch,
             source=p.get("source", "手工导入"),
         )
+        item["reportReason"] = str(row.get("reportReason", ""))
         db["contents"][item["id"]] = item
         ids.append(item["id"])
     return dict(
@@ -344,7 +347,46 @@ def experiment(db, p):
     return {"id": obj["id"]}
 
 
+def review_marks(db, raw, apply=False):
+    require(
+        isinstance(raw, str) and 0 < len(raw) <= 2_000_000, "请提供有效的 CSV 或 JSON"
+    )
+    raw = raw.lstrip("\ufeff").strip()
+    if raw.startswith(("[", "{")):
+        rows = json.loads(raw)
+        if isinstance(rows, dict):
+            rows = rows.get("rows", [rows])
+    else:
+        rows = list(csv.DictReader(io.StringIO(raw)))
+    require(isinstance(rows, list) and 0 < len(rows) <= 500, "每次可导入 1 至 500 条")
+    normalized = []
+    seen = set()
+    for row in rows:
+        require(isinstance(row, dict), "复核记录格式无效")
+        keys = ("cv_id", "复核判定", "复核一级标准", "复核二级标准")
+        item = {key: str(row.get(key) or "").strip() for key in keys}
+        cvid = item["cv_id"]
+        require(
+            cvid in db["contents"] and cvid not in seen, "CVID 重复或本地内容库无此记录"
+        )
+        require(item["复核判定"] in ("通过", "违规"), "复核判定应为通过或违规")
+        seen.add(cvid)
+        normalized.append(item)
+    if apply:
+        for item in normalized:
+            c = db["contents"][item["cv_id"]]
+            c.update(
+                human=item["复核判定"],
+                reviewPrimary=item["复核一级标准"],
+                reviewSecondary=item["复核二级标准"],
+                updated=now(),
+            )
+    return {"rows": normalized}
+
+
 def dispatch(db, action, p):
+    if action in ("preview-marks", "import-marks"):
+        return review_marks(db, p.get("raw"), action == "import-marks")
     if action == "issue-token":
         value = secrets.token_urlsafe(32)
         record = dict(
@@ -431,6 +473,7 @@ def parse_sheet(data, filename):
         "text": "text",
         "人工结论": "human",
         "人工备注": "note",
+        "举报理由": "reportReason",
         "human": "human",
         "note": "note",
         "image": "图片",
@@ -496,6 +539,36 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local_host():
             return self.send_error(403)
         path = urlparse(self.path).path
+        if path.startswith("/api/standards/"):
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                if path == "/api/standards/catalog":
+                    return self.reply(standards.catalog())
+                if path == "/api/standards/search":
+                    return self.reply(standards.search(query.get("q", [""])[0]))
+                if path == "/api/standards/scene":
+                    return self.reply(standards.scene(query.get("q", [""])[0]))
+                if path == "/api/standards/scopes":
+                    return self.reply(standards.scope_directory())
+                if path.startswith("/api/standards/scopes/"):
+                    return self.reply(
+                        standards.scopes()["refs"][path.rsplit("/", 1)[-1]]
+                    )
+                if path.startswith("/api/standards/detail/"):
+                    label_id = int(path.rsplit("/", 1)[-1])
+                    version = int(query["version"][0]) if "version" in query else None
+                    detail = standards.detail(label_id, version)
+                    images = DATA / "standard-images.json"
+                    if images.exists():
+                        detail["images"] = json.loads(images.read_bytes()).get(
+                            str(label_id), {}
+                        )
+                    return self.reply(detail)
+            except (KeyError, ValueError):
+                return self.reply({"error": "未找到该标签或历史版本"}, 404)
+            except (OSError, zipfile.BadZipFile):
+                return self.reply({"error": "无法读取标准快照"}, 503)
+            return self.send_error(404)
         if path.startswith("/agent/v1/"):
             if not self.agent_allowed():
                 return self.reply({"error": "需要有效的本地 Agent 令牌"}, 401)
@@ -582,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             require(self.path.startswith("/api/"), "请求无效")
             action = self.path[5:]
+            if action == "standard-knowledge":
+                return self.reply(standards.knowledge(p.get("q", ""), p.get("ref", "")))
             if action in ("file", "sheet"):
                 data = base64.b64decode(p["data"], validate=True)
                 if action == "sheet":
@@ -612,7 +687,10 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             self.reply(
-                transaction(lambda db: dispatch(db, action, p), action != "search")
+                transaction(
+                    lambda db: dispatch(db, action, p),
+                    action not in ("search", "preview-marks"),
+                )
             )
         except ImportError:
             self.reply(

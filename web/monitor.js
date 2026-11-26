@@ -39,9 +39,7 @@ const sources = [
   "手工导入",
 ];
 const sum = (arr, key) => arr.reduce((s, c) => s + c[key], 0);
-function dates(f) {
-  return `<label>开始日期　<input type="date" data-filter="start" value="${esc(f.start)}"></label><label>结束日期　<input type="date" data-filter="end" value="${esc(f.end)}"></label>`;
-}
+import { rangeButton } from "./date-range.js";
 function inRange(t, f) {
   return (
     (!f.start || t.slice(0, 10) >= f.start) &&
@@ -50,7 +48,7 @@ function inRange(t, f) {
 }
 export { costs as dashboard } from "./costs.js";
 export function mq() {
-  const f = filters("mq"),
+  const f = filters("mq", { start: localDay(), end: localDay() }),
     rows = db()
       .messages.map((m) => ({
         ...m,
@@ -77,7 +75,7 @@ export function mq() {
       ["结果就绪", rows.reduce((s, r) => s + r.t.rows.length, 0), "条"],
       ["失败", rows.filter((r) => r.t.status === "失败").length, "批次"],
     ]) +
-    `<div class="panel"><div class="filters sub">${search("q", "批次 / 任务编号", f.q, "grow")}${select("source", sources, f.source, "全部来源")}${select("status", ["运行中", "排队中", "已完成", "失败"], f.status, "全部状态")}${dates(f)}${btn("重置", "reset", "", "flat")}</div>${table(
+    `<div class="panel"><div class="filters sub">${search("q", "批次 / 任务编号", f.q, "grow")}${select("source", sources, f.source, "全部来源")}${select("status", ["运行中", "排队中", "已完成", "失败"], f.status, "全部状态")}${rangeButton("mq", f)}${btn("刷新状态", "refreshPage")}${btn("重置", "reset", "", "flat")}</div>${table(
       [
         "消息批次",
         "来源",
@@ -160,14 +158,26 @@ function runtime() {
       btn("查看明细", "rpm", list[0][0], "link"),
     ];
   });
-  return `<section class="panel"><h2>固定样本基线</h2><p class="sub muted">30 天示例趋势 · 人工结论与模型结论比对</p>${metrics(
+  return `<section class="panel"><h2>每日评测</h2><p class="sub muted">30 天示例趋势 · 人工结论与模型结论比对</p>${metrics(
     [
       ["最新日期", latest.day, ""],
       ["标注样本", latest.total, "条"],
       ["结论一致率", ratio(latest.correct, latest.total), ""],
       ["违规召回率", ratio(latest.caught, latest.bad), ""],
     ],
-  )}<h3>近 30 天一致率</h3><div class="chart">${records.map((r) => `<button title="${r.day} · ${ratio(r.correct, r.total)}" aria-label="基线 ${r.day}" data-action="baseline" data-id="${r.day}" style="height:${(100 * r.correct) / Math.max(r.total, 1)}%"></button>`).join("")}</div><div class="between">${muted(records[0].day)}${muted(latest.day)}</div></section>
+  )}<h3>每日稳定性趋势</h3><div class="chart">${records.map((r) => `<button title="${r.day} · ${ratio(r.correct, r.total)}" aria-label="基线 ${r.day}" data-action="baseline" data-id="${r.day}" style="height:${(100 * r.correct) / Math.max(r.total, 1)}%"></button>`).join("")}</div><div class="between">${muted(records[0].day)}${muted(latest.day)}</div><h3 class="sub">最近基线记录</h3>${table(
+    ["日期", "标注样本", "结论一致率", "违规召回率", "操作"],
+    records
+      .slice(-7)
+      .reverse()
+      .map((r) => [
+        esc(r.day),
+        r.total,
+        ratio(r.correct, r.total),
+        ratio(r.caught, r.bad),
+        btn("查看详情", "baseline", r.day, "link"),
+      ]),
+  )}</section>
  <section class="panel"><div class="between sub"><h2>模型 RPM 峰值</h2>${select(
    "hours",
    [
